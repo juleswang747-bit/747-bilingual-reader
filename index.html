@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="双语阅读">
+<meta name="theme-color" content="#f6f1e7">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>双语对照阅读器</title>
+<style>
+:root{--bg:#f6f1e7;--fg:#2b2620;--muted:#8a7f70;--line:#e3d9c6;--hl:#fbe7a6;--accent:#b5562d;--card:#fffaf0;--fs:18px}
+[data-theme=dark]{--bg:#1b1a18;--fg:#e7e1d5;--muted:#8d877c;--line:#34312c;--hl:#4b401f;--accent:#e08a5a;--card:#252320}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:14px}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);padding:10px 18px;font-size:15px}
+header{display:flex;gap:6px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);flex-wrap:wrap}
+@media (max-width:520px){header button,header select{padding:5px 7px;font-size:13px}.title{order:-1;flex-basis:100%}}
+.title{flex:1;min-width:120px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.panes{flex:1;min-height:0;display:flex}
+.pane{flex:1;min-width:0;min-height:0;overflow-y:auto;position:relative;padding:14px 14px 45vh;-webkit-overflow-scrolling:touch;outline:none}
+#paneEn{border-left:1px solid var(--line)}
+@media (max-width:720px){.panes.side{flex-direction:column}#paneEn{border-left:0;border-top:2px solid var(--line)}}
+.seg,.pair{padding:8px 10px;border-radius:10px;display:flex;flex-wrap:wrap;gap:0 10px;font-size:var(--fs);line-height:1.8;cursor:pointer}
+.pair{display:grid;grid-template-columns:2.2em 1fr}
+.num{color:var(--muted);font-size:11px;width:2.2em;flex:none;text-align:right;padding-top:.6em;user-select:none;-webkit-user-select:none}
+.txt{flex:1;min-width:0;overflow-wrap:anywhere}
+.en .txt,.pe,.peek.en{font-family:Georgia,"Times New Roman",serif}
+.pz,.pe{grid-column:2}
+.pe{color:var(--muted);margin-top:4px}
+.h1{font-size:1.45em;font-weight:700;line-height:1.4}
+.h2{font-size:1.2em;font-weight:700;color:var(--accent)}
+.h3{font-weight:700}
+.seg.hl,.pair.hl{background:var(--hl)}
+.peek{flex-basis:100%;margin:6px 0 2px 3.2em;padding:6px 10px;border-left:3px solid var(--accent);background:var(--card);border-radius:4px;font-size:.92em}
+body:not(.proof) .seg.empty{padding:0;min-height:1px}
+body:not(.proof) .seg.empty .num{display:none}
+.proof .seg.empty .txt::before{content:"（空段）";color:var(--muted)}
+.tools{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 2px 3.2em}
+.tools button{font-size:12px;padding:3px 8px}
+.proof .seg{border:1px dashed var(--line);margin-bottom:4px}
+.edit textarea{width:100%;min-height:8em;padding:8px;border:1px solid var(--accent);border-radius:8px;background:var(--card);line-height:1.6;font-size:16px}
+footer{display:flex;align-items:center;gap:10px;padding:6px 12px;padding-bottom:max(6px,env(safe-area-inset-bottom));border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+footer input{flex:1;accent-color:var(--accent)}
+.overlay{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:10;display:none}
+.overlay.open{display:block}
+.lib-in{max-width:860px;margin:0 auto;padding:16px 16px 60px;padding-top:max(16px,env(safe-area-inset-top))}
+.lib-head{display:flex;justify-content:space-between;align-items:center}
+.doc{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;margin:10px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dt{font-weight:600;flex:1;min-width:180px}
+.dm{color:var(--muted);font-size:13px;flex-basis:100%;order:3}
+.imp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+@media (max-width:640px){.imp-grid{grid-template-columns:1fr}}
+.imp-grid textarea{width:100%;height:120px;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:15px}
+label{display:block;margin:10px 0}
+label input,label select{display:block;width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+details{margin:12px 0}
+.muted{color:var(--muted);font-size:13px}
+.tips{margin-top:28px;font-size:13px;color:var(--muted);line-height:1.8;border-top:1px solid var(--line);padding-top:12px}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+#toast.show{opacity:.95}
+.pane{padding-inline:clamp(8px,2vw,32px)}
+.pair,.seg{max-width:78ch;margin-inline:auto;padding:16px 8px;border-bottom:1px solid var(--line);border-radius:0}
+.pair{align-items:start;grid-template-columns:3ch minmax(0,1fr);column-gap:clamp(8px,1.6vw,24px)}
+.num{width:auto;font-variant-numeric:tabular-nums}
+.pe{color:var(--fg);padding-top:10px;border-top:1px dotted var(--line);margin-top:10px}
+.line{display:block;white-space:pre-wrap}
+.line+.line{margin-top:.32em}
+.ref{color:var(--accent);font-size:.85em;font-weight:600}
+.section{font-weight:700}
+.note{border-inline-start:2px solid var(--accent);padding-inline-start:.7em}
+.bullet{padding-inline-start:1em;text-indent:-1em}
+@media(min-width:721px){
+.parallel .pair{max-width:1440px;grid-template-columns:3ch repeat(2,minmax(0,1fr))}
+.parallel .pe{grid-column:3;grid-row:1;margin:0;padding:0 0 0 clamp(12px,2vw,30px);border:0;border-left:1px solid var(--line)}
+}
+@media(max-width:720px){.pair .pz::before,.pair .pe::before{display:block;color:var(--muted);font:600 11px/1.8 system-ui}.pair .pz::before{content:"中文"}.pair .pe::before{content:"ENGLISH"}}
+.lib-in{line-height:1.6}.imp-grid>*{min-width:0}.imp-grid input{max-width:100%}
+dialog{width:min(580px,94vw);max-height:85vh;padding:16px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px}dialog[open]{display:flex;flex-direction:column;gap:10px}dialog form{display:flex;align-items:center;justify-content:space-between;gap:10px}#tocSearch{padding:8px;background:var(--card);border:1px solid var(--line)}#tocList{overflow:auto}#tocList button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 8px}#tocList .sub{padding-left:24px}#tocList .chapter{font-weight:700}
+.pair{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:clamp(14px,2vw,28px);margin-block:0 20px}
+.pair.hl{background:var(--hl)}
+.txt{line-height:1.75}
+.txt .line+.line{margin-top:.55em}
+.txt .section,.txt .subheading{font-weight:700;line-height:1.5;margin-block:1em .35em}
+.txt .section{font-size:1.1em;color:var(--accent)}
+.txt .item,.txt .checkrow,.peek .item,.peek .checkrow{display:grid;align-items:baseline;gap:.65em;padding:.65em .35em;border-bottom:1px solid var(--line)}
+.item{grid-template-columns:minmax(2.4em,max-content) minmax(0,1fr)}
+.marker{background:var(--bg);border:1px solid var(--line);border-radius:5px;text-align:center;font:600 .85em/1.65 system-ui;color:var(--accent)}
+.checkrow{grid-template-columns:minmax(0,auto) minmax(1em,1fr) minmax(0,auto)}
+.leader{border-bottom:2px dotted var(--line)}
+.txt .note{padding:.55em .85em;margin-block:.8em;background:var(--bg)}
+.txt .ref{display:table;background:var(--bg);border-radius:4px;padding:.1em .45em;margin-bottom:.8em}
+.txt>:first-child{margin-top:0}
+@media(max-width:720px){.pair{grid-template-columns:minmax(0,1fr);gap:0}.pair>.num{justify-self:start;margin-bottom:8px}.pair .pz,.pair .pe{grid-column:1}.pair .pe{margin-top:18px;padding-top:14px}}
+#tocDialog{width:min(740px,95vw);height:min(740px,86vh);padding:clamp(12px,2vw,24px)}
+#tocSearch{width:100%;border-radius:8px}
+#tocNav{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#tocNav button{font-size:13px;padding:5px 8px}
+#tocNav .locate{margin-left:auto;color:var(--accent)}
+#tocList{border-top:1px solid var(--line)}
+.tocRow{display:flex;align-items:center;background:var(--card);border-bottom:1px solid var(--line);padding:4px 8px}
+#tocList .tocRow button{min-width:0;border:0;background:transparent;padding:9px;text-align:start}
+.tocRow strong,.tocRow small{display:block;overflow-wrap:anywhere}
+.tocRow strong{font-size:16px}.tocRow small{font-size:13px;color:var(--muted);margin-block:3px}
+#tocList .readHere{width:auto;flex:none;color:var(--accent);font-size:13px}
+.tocRow[aria-current]{box-shadow:inset 3px 0 var(--accent);background:var(--hl)}
+.enLabel{display:block;color:var(--muted);font-size:.82em;font-weight:400;line-height:1.35;margin-top:3px}
+.title>span,.title>.enLabel{display:block;overflow:hidden;text-overflow:ellipsis}
+header button small,.lib-in button small,#tocDialog form button small{display:block;color:inherit;font-weight:400}
+.lib-head h2 small{font-size:.62em;color:var(--muted);font-weight:500}
+#tocNav button{min-width:0;overflow-wrap:anywhere;text-align:start}
+#tocNav button small{display:block}
+#tocDialog form strong{min-width:0;overflow-wrap:anywhere}
+#tocDialog form button{flex:none}
+#tocList{min-height:0}
+#tocList .tocRow strong .enLabel{font-weight:400;margin:3px 0 0}
+#tocList .tocContext{margin-bottom:6px}
+#tocList .tocContext>.enLabel{font-size:inherit}
+</style>
+</head>
+<body>
+<header>
+  <button id="libBtn">资料库 <small lang="en">Library</small></button>
+  <button id="tocBtn">目录 <small lang="en">Contents</small></button>
+  <div id="title" class="title"></div>
+  <select id="modeSel" title="阅读模式">
+    <option value="side">并排对照</option>
+    <option value="single">单语切换</option>
+    <option value="inter">段落交错</option>
+  </select>
+  <button id="langBtn" title="切换语言（T）">中 ⇄ EN</button>
+  <button id="fsDown" title="缩小字号">A−</button>
+  <button id="fsUp" title="放大字号">A+</button>
+  <button id="proofBtn" title="校对对齐">校对</button>
+  <button id="themeBtn" title="日间/夜间">◐</button>
+</header>
+<main>
+  <div id="panes" class="panes side">
+    <div id="paneZh" class="pane zh" tabindex="0"></div>
+    <div id="paneEn" class="pane en" tabindex="0" lang="en"></div>
+  </div>
+  <div id="inter" class="pane inter" tabindex="0" hidden></div>
+</main>
+<footer>
+  <input type="range" id="slider" min="1" max="1" value="1" aria-label="段落进度">
+  <span id="pos">0 / 0</span>
+</footer>
+
+<div id="lib" class="overlay"><div class="lib-in">
+  <div class="lib-head"><h2>资料库 <small lang="en">Library</small></h2><button id="libClose">返回阅读 <small lang="en">Back to reading</small></button></div>
+  <div id="docList"></div>
+
+  <h3 style="margin-top:28px">导入新资料</h3>
+  <label>中文标题 <span lang="en">Chinese title</span><input id="impTitle" placeholder="可留空，默认用文件名"></label>
+  <label>英文标题 <span lang="en">English title</span><input id="impTitleEn" placeholder="选填 / Optional"></label>
+  <div class="imp-grid">
+    <div><b>中文</b><br><input type="file" id="fZh" accept=".txt,.md,.docx,text/plain"><textarea id="tZh" placeholder="或直接粘贴中文内容"></textarea></div>
+    <div><b>English</b><br><input type="file" id="fEn" accept=".txt,.md,.docx,text/plain"><textarea id="tEn" placeholder="Or paste the English text here"></textarea></div>
+  </div>
+  <label>分段方式
+    <select id="splitMode">
+      <option value="auto">自动（有空行就按空行分段，否则每行一段）</option>
+      <option value="blank">按空行分段</option>
+      <option value="line">每行一段</option>
+      <option value="mark">按 === 分隔线分段</option>
+    </select>
+  </label>
+  <details open>
+    <summary>导入双语文件 <span lang="en">Import a bilingual file</span></summary>
+    <p class="muted">支持：① JSON，如 [{"zh":"…","en":"…"}]，也包括本阅读器“导出”的备份；② TSV，每行“中文⇥英文”；③ 中英文段落交替排列的 txt / docx（自动识别哪段是中文）。选了这里就不用填上面的两栏。</p>
+    <input type="file" id="fBi" accept=".json,.tsv,.txt,.md,.docx">
+  </details>
+  <button id="impBtn" class="primary">导入并打开</button>
+
+  <div class="tips">
+    <b>使用说明</b><br>
+    · 同步原理：中英文按段落一一对齐，滚动时以屏幕顶部所在段落及其内部比例为锚点，另一侧跳到对应段落的同一比例位置，所以即使两种语言段落长短不同也能精确对上。<br>
+    · 三种模式：并排对照（手机上为上下分屏）；单语切换（只看一种语言，按顶部按钮或 T 键切换，位置不变，点段落可就地展开译文）；段落交错（一段中文接一段英文）。<br>
+    · 段数对不上时，打开「校对」逐段合并、插空、删除或编辑；编辑时空一行即可把一段拆成两段。<br>
+    · 文件格式：.txt / .md / .docx（中文 txt 的 GBK 编码会自动识别）。PDF 请先复制文字再粘贴。<br>
+    · 所有资料和阅读进度保存在本浏览器里，完全离线可用。换设备或清理浏览器数据前，请用「导出」备份。
+  </div>
+</div></div>
+<dialog id="tocDialog" aria-labelledby="tocTitle"><form method="dialog"><strong id="tocTitle"></strong><button>关闭 <small lang="en">Close</small></button></form><input id="tocSearch" type="search" placeholder="搜索中文或英文 / Search contents" aria-label="搜索目录 / Search contents"><nav id="tocNav" aria-label="目录位置"></nav><div id="tocList"></div></dialog>
+<div id="toast"></div>
+
+<script src="manuals.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+/* ---------- 存储：优先 IndexedDB，失败则用 localStorage ---------- */
+const Store = (() => {
+  let db = null; const KEY = 'br-docs';
+  const open = () => new Promise(res => {
+    try {
+      const r = indexedDB.open('bilingual-reader', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('docs', {keyPath: 'id'});
+      r.onsuccess = () => { db = r.result; res(); };
+      r.onerror = () => res();
+    } catch (e) { res(); }
+  });
+  const tx = (mode, fn) => new Promise((res, rej) => {
+    const t = db.transaction('docs', mode); const r = fn(t.objectStore('docs'));
+    t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+  });
+  const ls = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
+  const lsSave = a => { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { alert('浏览器存储空间不足'); } };
+  return {
+    open,
+    async all() { return db ? (await tx('readonly', s => s.getAll())) || [] : ls(); },
+    async put(d) { if (db) return tx('readwrite', s => s.put(d)); lsSave(ls().filter(x => x.id !== d.id).concat([d])); },
+    async del(id) { if (db) return tx('readwrite', s => s.delete(id)); lsSave(ls().filter(x => x.id !== id)); }
+  };
+})();
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+/* ---------- 状态 ---------- */
+const S = { doc: null, mode: lsGet('br-mode', 'side'), lang: lsGet('br-lang', 'zh'), fs: +lsGet('br-fs', 18),
+            proof: false, active: null, hl: -1, last: {i: 0, f: 0} };
+const pZh = $('#paneZh'), pEn = $('#paneEn'), inter = $('#inter'), panesBox = $('#panes'), slider = $('#slider');
+
+/* ---------- 文本处理 ---------- */
+function splitText(text, mode) {
+  text = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const clean = a => a.map(s => s.replace(/^\s+|\s+$/g, '')).filter(Boolean);
+  if (mode === 'auto') mode = /\n[ \t　]*\n/.test(text.trim()) ? 'blank' : 'line';
+  if (mode === 'line') return clean(text.split('\n'));
+  if (mode === 'mark') return clean(text.split(/\n[ \t]*={3,}[ \t]*(?:\n|$)/));
+  return clean(text.split(/\n[ \t　]*\n/));
+}
+const cjkRatio = s => { const m = s.match(/[㐀-鿿豈-﫿]/g); const l = s.replace(/\s/g, '').length || 1; return (m ? m.length : 0) / l; };
+
+function parseBilingual(t, mode) {
+  t = t.replace(/^﻿/, ''); const s = t.trim();
+  if (s[0] === '{' || s[0] === '[') {
+    const j = JSON.parse(s);
+    if (!Array.isArray(j) && Array.isArray(j.zh)) return {title: j.title, titleZh: j.titleZh, titleEn: j.titleEn, toc:j.toc, zh: j.zh.map(String), en: (j.en || []).map(String)};
+    const rows = Array.isArray(j) ? j : (j.segments || []); const zh = [], en = [];
+    rows.forEach(r => {
+      if (Array.isArray(r)) { zh.push(String(r[0] ?? '')); en.push(String(r[1] ?? '')); }
+      else { zh.push(String(r.zh ?? r.cn ?? r.chinese ?? '')); en.push(String(r.en ?? r.english ?? '')); }
+    });
+    return {title: j.title, zh, en};
+  }
+  const lines = s.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length && lines.every(l => l.includes('\t')))
+    return {zh: lines.map(l => l.split('\t')[0].trim()), en: lines.map(l => l.split('\t').slice(1).join(' ').trim())};
+  // 中英交替：按块判断语言后配对
+  const blocks = splitText(s, mode), zh = [], en = [];
+  let cur = null;
+  blocks.forEach(b => {
+    const isZh = cjkRatio(b) > 0.15;
+    if (isZh) { if (!cur || cur.zh != null) { cur = {zh: null, en: null}; zh.push(''); en.push(''); } cur.zh = b; zh[zh.length - 1] = b; }
+    else { if (!cur || cur.en != null) { cur = {zh: null, en: null}; zh.push(''); en.push(''); } cur.en = b; en[en.length - 1] = b; }
+  });
+  if (!zh.some(Boolean) || !en.some(Boolean)) throw new Error('无法识别双语文件格式（支持 JSON、TSV、中英段落交替的文本）');
+  return {zh, en};
+}
+
+function decodeText(buf) {
+  try { return new TextDecoder('utf-8', {fatal: true}).decode(buf); }
+  catch (e) { try { return new TextDecoder('gb18030').decode(buf); } catch (e2) { return new TextDecoder().decode(buf); } }
+}
+
+async function docxText(buf) {
+  const dv = new DataView(buf); let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('不是有效的 docx 文件');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); let xml = null;
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nl));
+    if (name === 'word/document.xml') {
+      const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+      const data = buf.slice(start, start + csize);
+      if (method === 0) xml = new TextDecoder().decode(data);
+      else {
+        if (typeof DecompressionStream === 'undefined') throw new Error('浏览器版本过旧，无法读取 docx，请复制文字粘贴');
+        const out = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+        xml = new TextDecoder().decode(out);
+      }
+      break;
+    }
+    p += 46 + nl + xl + cl;
+  }
+  if (!xml) throw new Error('docx 中没有找到正文');
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const out = [];
+  for (const para of doc.getElementsByTagNameNS(W_NS, 'p')) {
+    let t = '';
+    for (const nd of para.getElementsByTagNameNS(W_NS, '*')) {
+      if (nd.localName === 't') t += nd.textContent;
+      else if (nd.localName === 'tab') t += '\t';
+      else if (nd.localName === 'br') t += '\n';
+    }
+    if (!t.trim()) continue;
+    const st = para.getElementsByTagNameNS(W_NS, 'pStyle')[0];
+    const sv = st ? (st.getAttributeNS(W_NS, 'val') || st.getAttribute('w:val') || '') : '';
+    const m = sv.match(/(?:Heading|标题)\s*(\d)/i) || (/^Title$/i.test(sv) ? [0, '1'] : null);
+    out.push(m ? '#'.repeat(Math.min(3, +m[1] || 1)) + ' ' + t.trim() : t.trim());
+  }
+  return out.join('\n\n');
+}
+
+async function readFile(f) {
+  if (!f) return '';
+  if (/\.pdf$/i.test(f.name)) throw new Error('暂不支持 PDF，请复制其中文字后粘贴');
+  const buf = await f.arrayBuffer();
+  return /\.docx$/i.test(f.name) ? docxText(buf) : decodeText(buf);
+}
+
+function normalize(d) {
+  const n = Math.max(d.zh.length, d.en.length);
+  while (d.zh.length < n) d.zh.push('');
+  while (d.en.length < n) d.en.push('');
+  while (d.zh.length > 1 && !d.zh[d.zh.length - 1].trim() && !d.en[d.en.length - 1].trim()) { d.zh.pop(); d.en.pop(); }
+  return d;
+}
+
+/* ---------- 渲染 ---------- */
+function formatLine(line) {
+  const value = line.trim();
+  const step = value.match(/^([（(]\d+[)）]|\d+[、]|\d+\.(?=\s)|[A-Za-z][.、](?=[\s\u3400-\u9fff])|[•●]|[-–](?=\s)|\d{1,2}(?=\s+[A-Za-z\u3400-\u9fff]))\s*(.+)$/);
+  if (step) return '<span class="item"><span class="marker">'+esc(step[1])+'</span><span>'+esc(step[2])+'</span></span>';
+  const check = value.match(/^(.+?)\s*((?:\.\s*){4,}|[·…]{2,})\s*(\S.*)$/);
+  if (check) return '<span class="checkrow"><span>'+esc(check[1])+'</span><span class="leader" aria-hidden="true"></span><span>'+esc(check[3])+'</span></span>';
+  let kind = '';
+  if (/^〔[^〕]+〕$/.test(value)) kind = ' ref';
+  else if (/^(注(?:意)?|警告|警戒|提示|Note|Warning|Caution)\s*[：:]/i.test(value)) kind = ' note';
+  else if (/^(?:\d+(?:\.\d+){2,}|\d{2}-\d{2}-\d{2}(?:-[A-Z0-9]+)*)(?:\s+|$)|^(?:第\s*\d+\s*章|Chapter\s+\d+|▼|>\s*[A-Z])/i.test(value)) kind = ' section';
+  else if ((value.length < 50 && /[：:]$/.test(value)) || /^(备注或例外|操作注释|维护程序(?:\(M\))?|REMARKS OR EXCEPTIONS)$/i.test(value)) kind = ' subheading';
+  return '<span class="line'+kind+'">'+(esc(line)||'<br>')+'</span>';
+}
+function fmt(t) {
+  const m = t.match(/^(#{1,3})\s+/);
+  return {cls:m ? 'h'+m[1].length : '', html:(m ? t.slice(m[0].length) : t).split('\n').map(formatLine).join('')};
+}
+function segHTML(t, i, lang) {
+  const f = fmt(t);
+  const tools = S.proof ? `<div class="tools">
+    <button data-act="edit" data-lang="${lang}">编辑</button>
+    <button data-act="merge" data-lang="${lang}">合并下段</button>
+    <button data-act="blank" data-lang="${lang}">前插空段</button>
+    <button data-act="del" data-lang="${lang}">删除</button></div>` : '';
+  return `<div class="seg${t.trim() ? '' : ' empty'}${i === S.hl ? ' hl' : ''}" data-i="${i}"><span class="num">${i + 1}</span><div class="txt ${f.cls}">${f.html}</div>${tools}</div>`;
+}
+function pairedView() { return S.mode === 'inter' || (S.mode === 'side' && !S.proof); }
+function render() {
+  const d = S.doc; if (!d) return;
+  pZh.innerHTML = pairedView() ? '' : d.zh.map((t, i) => segHTML(t, i, 'zh')).join('');
+  pEn.innerHTML = pairedView() ? '' : d.en.map((t, i) => segHTML(t, i, 'en')).join('');
+  inter.innerHTML = !pairedView() ? '' : d.zh.map((t, i) => {
+    const a = fmt(t), b = fmt(d.en[i] || '');
+    return `<div class="pair${i === S.hl ? ' hl' : ''}" data-i="${i}"><span class="num">${i + 1}</span><div class="txt pz ${a.cls}">${a.html}</div><div class="txt pe ${b.cls}" lang="en">${b.html}</div></div>`;
+  }).join('');
+  layout();
+}
+function layout() {
+  panesBox.className = 'panes ' + S.mode;
+  panesBox.hidden = pairedView();
+  inter.classList.toggle('parallel', S.mode === 'side');
+  inter.hidden = !pairedView();
+  pZh.hidden = !(S.mode === 'side' || (S.mode === 'single' && S.lang === 'zh'));
+  pEn.hidden = !(S.mode === 'side' || (S.mode === 'single' && S.lang === 'en'));
+  $('#langBtn').hidden = S.mode !== 'single';
+  $('#langBtn').textContent = S.lang === 'zh' ? '中文 → EN' : 'EN → 中文';
+  $('#modeSel').value = S.mode;
+  $('#proofBtn').classList.toggle('on', S.proof);
+  document.body.classList.toggle('proof', S.proof);
+  document.documentElement.style.setProperty('--fs', S.fs + 'px');
+}
+
+/* ---------- 同步核心：段落 + 段内比例 作为锚点 ---------- */
+function getAnchor(el) {
+  const it = el.children, n = it.length;
+  if (!n || !el.clientHeight) return S.last;
+  const st = el.scrollTop;
+  if (st <= 1) return {i: 0, f: 0, top: true};
+  if (st >= el.scrollHeight - el.clientHeight - 1) return {i: n - 1, f: 1, end: true};
+  let lo = 0, hi = n - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (it[m].offsetTop <= st) lo = m; else hi = m - 1; }
+  const e = it[lo];
+  return {i: lo, f: Math.min(1, Math.max(0, (st - e.offsetTop) / Math.max(1, e.offsetHeight)))};
+}
+function applyTo(el, a) {
+  const it = el.children; if (!a || !it.length) return;
+  if (a.top) { el.scrollTop = 0; return; }
+  if (a.end) { el.scrollTop = el.scrollHeight; return; }
+  const e = it[Math.min(a.i, it.length - 1)];
+  el.scrollTop = e.offsetTop + a.f * e.offsetHeight;
+}
+const visPanes = () => pairedView() ? [inter] : S.mode === 'side' ? [pZh, pEn] : S.mode === 'single' ? [S.lang === 'zh' ? pZh : pEn] : [inter];
+function curAnchor() { const v = visPanes(); return getAnchor(v.includes(S.active) ? S.active : v[0]); }
+function applyAnchor(a) { S.last = a; visPanes().forEach(el => applyTo(el, a)); updateSlider(a); }
+
+let raf = 0, saveT = 0;
+function onScroll(e) {
+  const el = e.currentTarget;
+  if (el !== S.active || raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    const a = getAnchor(el); S.last = a;
+    if (S.proof && S.mode === 'side') applyTo(el === pZh ? pEn : pZh, a);
+    updateSlider(a); queueSave(a);
+  });
+}
+function queueSave(a) {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { if (S.doc) lsSet('br-pos-' + S.doc.id, JSON.stringify({i: a.i, f: a.f, top: a.top, end: a.end})); }, 300);
+}
+function updateSlider(a) {
+  a = a || S.last; const n = S.doc ? S.doc.zh.length : 0;
+  slider.max = Math.max(1, n); slider.value = Math.min(n, a.i + 1);
+  $('#pos').textContent = `${Math.min(n, a.i + 1)} / ${n}`;
+}
+[pZh, pEn, inter].forEach(el => {
+  el.addEventListener('scroll', onScroll, {passive: true});
+  ['pointerdown', 'touchstart', 'wheel', 'mouseenter', 'focus'].forEach(ev =>
+    el.addEventListener(ev, () => { S.active = el; }, {passive: true}));
+  el.addEventListener('click', onClick);
+});
+slider.addEventListener('input', () => {
+  const a = {i: slider.value - 1, f: 0};
+  S.active = null; applyAnchor(a); queueSave(a);
+});
+
+/* ---------- 点击：高亮对应段 / 单语模式下就地展开译文 / 校对操作 ---------- */
+function setHL(i) {
+  S.hl = S.hl === i ? -1 : i;
+  document.querySelectorAll('.hl').forEach(x => x.classList.remove('hl'));
+  if (S.hl >= 0) document.querySelectorAll(`[data-i="${S.hl}"]`).forEach(x => x.classList.add('hl'));
+}
+function onClick(e) {
+  const seg = e.target.closest('.seg,.pair'); if (!seg) return;
+  const i = +seg.dataset.i, b = e.target.closest('button[data-act]');
+  if (b) { proofAct(b.dataset.act, b.dataset.lang, i); return; }
+  if (e.target.closest('.edit')) return;
+  if (String(window.getSelection && window.getSelection()).length) return;
+  if (S.mode === 'single' && !S.proof) {
+    const pk = seg.querySelector('.peek');
+    if (pk) pk.remove();
+    else {
+      const other = S.lang === 'zh' ? 'en' : 'zh', f = fmt(S.doc[other][i] || '');
+      seg.insertAdjacentHTML('beforeend', `<div class="peek ${other}">${f.html || '（无对应译文）'}</div>`);
+    }
+  }
+  setHL(i);
+}
+async function saveDoc() { S.doc.updated = Date.now(); await Store.put(S.doc); }
+async function proofAct(act, lang, i) {
+  const d = S.doc, arr = d[lang];
+  if (act === 'edit') return startEdit(lang, i);
+  const a = curAnchor();
+  if (act === 'merge') { if (i + 1 >= arr.length) return; arr[i] = [arr[i], arr[i + 1]].filter(s => s.trim()).join('\n'); arr.splice(i + 1, 1); }
+  else if (act === 'blank') arr.splice(i, 0, '');
+  else if (act === 'del') arr.splice(i, 1);
+  normalize(d); await saveDoc(); render(); applyAnchor(a); proofStatus();
+}
+function startEdit(lang, i) {
+  const pane = lang === 'zh' ? pZh : pEn, seg = pane.children[i], txt = seg.querySelector('.txt');
+  const box = document.createElement('div'); box.className = 'edit txt';
+  box.innerHTML = `<textarea></textarea><div class="tools" style="padding-left:0"><button data-ok>保存</button><button data-cancel>取消</button><span class="muted">空一行可把本段拆成多段</span></div>`;
+  box.querySelector('textarea').value = S.doc[lang][i];
+  txt.replaceWith(box); seg.querySelector('.tools:not(.edit .tools)')?.remove();
+  box.querySelector('textarea').focus();
+  box.querySelector('[data-cancel]').onclick = ev => { ev.stopPropagation(); const a = curAnchor(); render(); applyAnchor(a); };
+  box.querySelector('[data-ok]').onclick = async ev => {
+    ev.stopPropagation();
+    const parts = box.querySelector('textarea').value.replace(/\r/g, '').split(/\n[ \t　]*\n/).map(s => s.trim()).filter(Boolean);
+    const a = curAnchor();
+    S.doc[lang].splice(i, 1, ...(parts.length ? parts : ['']));
+    normalize(S.doc); await saveDoc(); render(); applyAnchor(a); proofStatus();
+  };
+}
+function proofStatus() {
+  const d = S.doc, ez = d.zh.filter(s => !s.trim()).length, ee = d.en.filter(s => !s.trim()).length;
+  toast(`共 ${d.zh.length} 组 · 中文空段 ${ez} · 英文空段 ${ee}`);
+}
+
+/* ---------- 工具栏 ---------- */
+$('#modeSel').onchange = e => {
+  const a = curAnchor();
+  S.mode = e.target.value; lsSet('br-mode', S.mode);
+  if (S.mode !== 'side') S.proof = false;
+  render(); S.active = S.mode === 'side' ? null : visPanes()[0]; applyAnchor(a);
+};
+function toggleLang() {
+  if (S.mode !== 'single') return;
+  const a = curAnchor();
+  S.lang = S.lang === 'zh' ? 'en' : 'zh'; lsSet('br-lang', S.lang);
+  layout(); S.active = visPanes()[0]; applyAnchor(a);
+}
+$('#langBtn').onclick = toggleLang;
+function setFont(d) { const a = curAnchor(); S.fs = Math.max(13, Math.min(32, S.fs + d)); lsSet('br-fs', S.fs); layout(); applyAnchor(a); }
+$('#fsDown').onclick = () => setFont(-1);
+$('#fsUp').onclick = () => setFont(1);
+$('#proofBtn').onclick = () => {
+  const a = curAnchor();
+  S.proof = !S.proof;
+  if (S.proof && S.mode !== 'side') { S.mode = 'side'; lsSet('br-mode', 'side'); }
+  render(); applyAnchor(a);
+  if (S.proof) proofStatus();
+};
+function setTheme(t) { document.documentElement.dataset.theme = t; lsSet('br-theme', t); }
+setTheme(lsGet('br-theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+document.addEventListener('keydown', e => {
+  if (/TEXTAREA|INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 't' || e.key === 'T') toggleLang();
+});
+let rz = 0;
+window.addEventListener('resize', () => { cancelAnimationFrame(rz); const a = S.last; rz = requestAnimationFrame(() => applyAnchor(a)); });
+
+let toastT = 0;
+function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+
+/* ---------- 资料库 ---------- */
+function bilingualTitle(doc) {
+  const manual = bundledManuals.find(book => book.title === doc.title);
+  const fallback = splitTitle(doc.title);
+  return {
+    zh: doc.titleZh || manual?.titleZh || fallback.zh,
+    en: doc.titleEn || manual?.titleEn || fallback.en,
+  };
+}
+function splitTitle(title) {
+  const parts = title.trim().split(/\s+[·|/]\s+/);
+  const english = parts.findIndex(part => !/[\u3400-\u9fff]/.test(part) && /[a-z]/i.test(part));
+  if (parts.length > 1 && english === parts.length - 1) {
+    return {zh: parts.slice(0, -1).join(' · '), en: parts[english]};
+  }
+  return /[\u3400-\u9fff]/.test(title) ? {zh:title, en:''} : {zh:'', en:title};
+}
+function bilingualLabel({zh, en}) {
+  if (!zh) return '<span lang="en">'+esc(en)+'</span>';
+  return '<span lang="zh">'+esc(zh)+'</span>' + (en ? '<small class="enLabel" lang="en">'+esc(en)+'</small>' : '');
+}
+function progressOf(d) {
+  try { const p = JSON.parse(lsGet('br-pos-' + d.id, 'null')); return p ? Math.round((p.i + 1) / d.zh.length * 100) : 0; } catch (e) { return 0; }
+}
+async function libraryDocs() {
+  const saved = await Store.all();
+  const ids = new Set(saved.map(d => d.id));
+  return saved.concat(bundledManuals.filter(d => !ids.has(d.id)));
+}
+let tocNodes = [], tocParent = -1, tocCurrent = -1, lastTocSelection = null;
+function paragraphHeading(text) {
+  return (text || '').trim().split('\n')[0].replace(/^#{1,3}\s+/, '').slice(0, 80).trim();
+}
+function prepareToc() {
+  const d = S.doc, page = curAnchor().i;
+  const manual = bundledManuals.find(book => book.title === d.title);
+  const bundledEntries = new Map(manual?.toc.map(e => [e.i+'|'+e.t, e]));
+  const source = Array.isArray(d.toc) && d.toc.length ? d.toc : d.zh.map((t,i) => ({
+    i, l:1, zh:paragraphHeading(t) || '第 '+(i+1)+' 段',
+    en:paragraphHeading(d.en[i]) || 'Paragraph '+(i+1),
+  }));
+  const stack = [];
+  tocNodes = []; tocCurrent = -1; tocParent = -1;
+  for (const e of source) {
+    if (!e || !Number.isInteger(e.i) || e.i < 0 || e.i >= d.zh.length) continue;
+    const level = Number(e.l) || 1;
+    while (stack.length && stack.at(-1).level >= level) stack.pop();
+    const parent = stack.at(-1), id = tocNodes.length;
+    const title = String(e.t || '');
+    const original = bundledEntries.get(e.i+'|'+title) || splitTitle(title);
+    const node = {
+      id, level, parent:parent?.id ?? -1, i:e.i, title,
+      zh:typeof e.zh === 'string' ? e.zh : original.zh,
+      en:typeof e.en === 'string' ? e.en : original.en,
+      children:[],
+    };
+    parent?.children.push(id); tocNodes.push(node); stack.push(node);
+    if (e.i <= page && (tocCurrent < 0 || e.i >= tocNodes[tocCurrent].i)) tocCurrent = id;
+  }
+  if (lastTocSelection?.doc === d.id && tocNodes[lastTocSelection.id]?.i === page) tocCurrent = lastTocSelection.id;
+}
+function tocPath(id) {
+  const path = [];
+  while (id >= 0) { path.unshift(tocNodes[id]); id = tocNodes[id].parent; }
+  return path;
+}
+function drawToc() {
+  const query = $('#tocSearch').value.trim().toLowerCase();
+  const path = query ? [] : tocPath(tocParent);
+  $('#tocNav').innerHTML = '<button data-folder="-1">全部章节 <small lang="en">All chapters</small></button>' +
+    path.map(n => '<span aria-hidden="true">›</span><button data-folder="'+n.id+'">'+bilingualLabel(n)+'</button>').join('') +
+    (tocCurrent >= 0 ? '<button class="locate" data-locate>当前阅读位置 <small lang="en">Current location</small></button>' : '');
+  const rows = tocNodes.filter(n => query ? [n.title,n.zh,n.en].some(text => text.toLowerCase().includes(query)) : n.parent === tocParent);
+  $('#tocList').innerHTML = rows.map(n => {
+    const folder = !query && n.children.length;
+    const parents = query ? tocPath(n.parent) : [];
+    const context = parents.length
+      ? '<small class="tocContext">'+bilingualLabel({
+        zh:parents.map(p=>p.zh || p.en).join(' › '),
+        en:parents.every(p=>p.en) ? parents.map(p=>p.en).join(' › ') : '',
+      })+'</small>'
+      : '';
+    return '<div class="tocRow"'+(n.id===tocCurrent?' aria-current="location"':'')+'>' +
+      '<button data-'+(folder?'folder':'jump')+'="'+n.id+'">'+context+'<strong>'+bilingualLabel(n)+'</strong>'+
+      (folder ? '<small>'+n.children.length+' 项 <span lang="en">/ '+n.children.length+' items</span>　›</small>' : '') +
+      '</button>'+(folder ? '<button class="readHere" data-jump="'+n.id+'">读本节 <small lang="en">Read</small></button>' : '')+'</div>';
+  }).join('') || '<p>没有匹配的目录条目 <small lang="en">No matching entries</small></p>';
+  $('#tocList').scrollTop = 0;
+}
+$('#tocBtn').onclick = () => {
+  if (!S.doc) return;
+  prepareToc(); $('#tocTitle').innerHTML = bilingualLabel(bilingualTitle(S.doc));
+  $('#tocSearch').value = ''; drawToc(); $('#tocDialog').showModal();
+};
+$('#tocSearch').oninput = drawToc;
+$('#tocDialog').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-locate')) {
+    tocParent = tocNodes[tocCurrent].parent; $('#tocSearch').value = ''; drawToc();
+    $('#tocList [aria-current]')?.scrollIntoView({block:'nearest'});
+  } else if (b.hasAttribute('data-folder')) {
+    tocParent = Number(b.dataset.folder); $('#tocSearch').value = ''; drawToc();
+  } else if (b.hasAttribute('data-jump')) {
+    const n = tocNodes[Number(b.dataset.jump)];
+    lastTocSelection = {doc:S.doc.id,id:n.id}; $('#tocDialog').close();
+    const a = {i:n.i,f:0}; applyAnchor(a); queueSave(a);
+  }
+});
+async function showLib() {
+  const docs = (await libraryDocs()).sort((a, b) => (b.opened || 0) - (a.opened || 0));
+  $('#docList').innerHTML = docs.length ? docs.map(d => `<div class="doc" data-id="${esc(d.id)}">
+      <div class="dt">${bilingualLabel(bilingualTitle(d))}</div>
+      <button data-a="open">阅读 <small lang="en">Read</small></button><button data-a="export">导出 <small lang="en">Export</small></button>${bundledManuals.some(m=>m.id===d.id) ? '' : '<button data-a="del">删除 <small lang="en">Delete</small></button>'}
+      <div class="dm">${d.zh.length} 组段落 · 已读 ${progressOf(d)}%</div></div>`).join('')
+    : '<p class="muted">从下方选择双语 JSON 文件，或分别导入中文和英文资料。文件保存在当前浏览器。</p>';
+  $('#libClose').hidden = !S.doc;
+  $('#lib').classList.add('open');
+}
+$('#libBtn').onclick = showLib;
+$('#libClose').onclick = () => $('#lib').classList.remove('open');
+$('#docList').onclick = async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const id = b.closest('.doc').dataset.id, d = (await libraryDocs()).find(x => x.id === id); if (!d) return;
+  if (b.dataset.a === 'open') openDoc(d);
+  else if (b.dataset.a === 'export') {
+    const blob = new Blob([JSON.stringify({format: 'bilingual-reader-v1', title: d.title, titleZh:d.titleZh, titleEn:d.titleEn, toc:d.toc, zh: d.zh, en: d.en}, null, 1)], {type: 'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = d.title.replace(/[\\/:*?"<>|]/g, '_') + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } else if (b.dataset.a === 'del') {
+    if (!confirm(`确定删除「${d.title}」？`)) return;
+    await Store.del(id); try { localStorage.removeItem('br-pos-' + id); } catch (er) {}
+    if (S.doc && S.doc.id === id) { S.doc = null; pZh.innerHTML = pEn.innerHTML = inter.innerHTML = ''; $('#title').textContent = ''; updateSlider({i: -1}); }
+    showLib();
+  }
+};
+async function openDoc(d) {
+  S.doc = normalize(d); d.opened = Date.now(); if (!bundledManuals.includes(d)) Store.put(d); lsSet('br-last', d.id);
+  $('#title').innerHTML = bilingualLabel(bilingualTitle(d)); S.hl = -1; S.proof = false; S.active = null;
+  let a = {i: 0, f: 0};
+  try { a = JSON.parse(lsGet('br-pos-' + d.id, 'null')) || a; } catch (e) {}
+  render(); $('#lib').classList.remove('open');
+  applyAnchor(a);
+  requestAnimationFrame(() => applyAnchor(a));
+}
+$('#impBtn').onclick = async () => {
+  try {
+    const mode = $('#splitMode').value; let title = $('#impTitle').value.trim(), titleZh, titleEn = $('#impTitleEn').value.trim(), zh, en, toc;
+    const bf = $('#fBi').files[0];
+    if (bf) {
+      const r = parseBilingual(await readFile(bf), mode);
+      zh = r.zh; en = r.en; toc = r.toc; titleZh = title || r.titleZh; titleEn = titleEn || r.titleEn;
+      title = title || r.title || bf.name.replace(/\.\w+$/, '');
+    } else {
+      const fz = $('#fZh').files[0], fe = $('#fEn').files[0];
+      const zt = (await readFile(fz)) || $('#tZh').value, et = (await readFile(fe)) || $('#tEn').value;
+      if (!zt.trim() || !et.trim()) throw new Error('请同时提供中文和英文内容（文件或粘贴）');
+      zh = splitText(zt, mode); en = splitText(et, mode);
+      title = title || (fz ? fz.name.replace(/\.\w+$/, '') : '') || '未命名资料';
+    }
+    const diff = zh.length !== en.length, nz = zh.length, ne = en.length;
+    const d = normalize({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title, titleZh, titleEn, zh, en, toc, created: Date.now()});
+    await Store.put(d);
+    ['#impTitle', '#impTitleEn', '#tZh', '#tEn', '#fZh', '#fEn', '#fBi'].forEach(s => { $(s).value = ''; });
+    await openDoc(d);
+    if (diff) toast(`注意：中文 ${nz} 段、英文 ${ne} 段，数量不一致。点「校对」把两边对齐后同步才准确。`, 9000);
+    else toast(`已导入 ${nz} 组段落`);
+  } catch (e) { alert('导入失败：' + e.message); }
+};
+
+/* ---------- 示例资料 ---------- */
+const DEMO = {
+  title: '示例：波音 747 简介',
+  zh: [
+    '# 波音 747 简介',
+    '波音 747 是美国波音公司研制的宽体远程客机和货机，1969 年首飞，1970 年由泛美航空投入航线运营。它是世界上第一款宽体客机，加上机头上方隆起的上层客舱造型，被称为“空中女王”。',
+    '## 驾驶舱',
+    '早期型号（如 747-100、-200、-300）采用三人制机组：机长、副驾驶和飞行工程师。飞行工程师负责监控燃油、液压、电气和增压等系统。',
+    '747-400 引入了“玻璃驾驶舱”，用六块显示屏取代了大部分机电仪表，并把机组减为两名飞行员。',
+    '## 发动机与性能',
+    '747 装有四台涡扇发动机，可选普惠、通用电气或罗尔斯·罗伊斯的型号。在那个年代，四发布局为长距离越洋飞行提供了重要的冗余。',
+    '747-8 是该系列的最后一个型号，采用了源自 787 项目的 GEnx-2B 发动机和重新设计的机翼。最后一架 747 于 2023 年交付。',
+    '## 使用小贴士',
+    '在任意一侧滚动，另一侧会自动跟随到同一段落的同一位置。点击某一段，两边对应的段落会同时高亮。',
+    '切换到「单语切换」模式后，可以只看一种语言；点顶部按钮（或按 T 键）随时换成另一种语言，位置保持不变。点击某段还能就地展开对应译文。',
+    '如果中英文段落数量不一致，打开「校对」，用“合并下段”“前插空段”“删除”“编辑”把两边对齐。编辑时空一行，就能把一段拆成两段。',
+    '点左上角「资料库」导入你自己的资料：分别选择中文和英文文件（txt、md、docx），或者直接粘贴文字。'
+  ],
+  en: [
+    '# Introduction to the Boeing 747',
+    'The Boeing 747 is a wide-body, long-range airliner and freighter developed by Boeing in the United States. It first flew in 1969 and entered service with Pan Am in 1970. As the world’s first wide-body airliner, and with the distinctive hump of its upper deck, it became known as the “Queen of the Skies.”',
+    '## The Flight Deck',
+    'Early variants such as the 747-100, -200 and -300 were operated by a crew of three: captain, first officer and flight engineer. The flight engineer monitored the fuel, hydraulic, electrical and pressurization systems.',
+    'The 747-400 introduced a glass cockpit, replacing most electromechanical gauges with six display screens and reducing the crew to two pilots.',
+    '## Engines and Performance',
+    'The 747 is powered by four turbofan engines, with options from Pratt & Whitney, General Electric and Rolls-Royce. In its era, the four-engine layout provided valuable redundancy for long overwater flights.',
+    'The 747-8 was the final member of the family, featuring GEnx-2B engines derived from the 787 program and a redesigned wing. The last 747 was delivered in 2023.',
+    '## Reader Tips',
+    'Scroll either side and the other follows to the same position within the same paragraph. Tap a paragraph to highlight its counterpart on both sides.',
+    'In Single Language mode you read one language at a time. Tap the toggle button (or press T) to flip to the other language at exactly the same spot, and tap a paragraph to peek at its translation inline.',
+    'If the paragraph counts differ, turn on Proofread and use Merge, Insert Blank, Delete and Edit to align both sides. While editing, leave a blank line to split one paragraph into two.',
+    'Open the Library (top left) to import your own material: pick a Chinese file and an English file (txt, md or docx), or simply paste the text.'
+  ]
+};
+
+/* ---------- 启动 ---------- */
+(async () => {
+  await Store.open();
+  const docs = await libraryDocs();
+  layout();
+  const last = docs.find(d => d.id === lsGet('br-last', '') && d.id !== 'demo');
+  if (last) await openDoc(last); else await showLib();
+})();
+
+/* ---------- 离线支持 ---------- */
+if (location.protocol !== 'file:') {
+  const manifest = document.createElement('link');
+  manifest.rel = 'manifest';
+  manifest.href = 'manifest.webmanifest';
+  document.head.append(manifest);
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
